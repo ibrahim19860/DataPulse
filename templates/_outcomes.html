@@ -1,0 +1,13 @@
+{# Check results of a HealthCheckResult `r` as a table, problems first. #}
+<table>
+  <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for o in r.outcomes|sort(attribute='status.severity', reverse=true) %}
+  <tr>
+    <td class="nowrap">{{ CHECKS[o.check].label if o.check in CHECKS else 'Data source' }}</td>
+    <td><span class="tag {{ o.status.value }}">{{ o.status.value }}</span></td>
+    <td class="{{ '' if o.status.value in ('Warning', 'Critical') else 'muted' }}">{{ o.message }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>

@@ -1,0 +1,37 @@
+{# Extract → Transform → Load chain for flow `f`. `big` = detail-page size. #}
+{% set by_stage = {} %}{% for st in f.stages %}{% set _ = by_stage.update({st.stage: st}) %}{% endfor %}
+{% set hand = {} %}{% for h in f.handoffs if h %}{% set _ = hand.update({h.to: h}) %}{% endfor %}
+{# Show stages up to the last monitored one; a missing stage in between gets a placeholder. #}
+{% set shown_names = [] %}{% for n in ['extract', 'transform', 'load'] %}{% if by_stage[n] is defined %}{% set _ = shown_names.append(loop.index) %}{% endif %}{% endfor %}
+{% set upto = shown_names|max if shown_names else 3 %}
+<div class="chain{{ ' big' if big }}">
+  {% for name in ['extract', 'transform', 'load'][:upto] %}
+    {% if not loop.first %}
+      {% set h = hand.get(name) %}
+      <div class="link {{ h.status.value if h else '' }}" title="{{ h.message if h else '' }}">
+        <svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 6h18M14 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    {% endif %}
+    {% set st = by_stage.get(name) %}
+    {% if st %}
+      {% set s = st.status.split()[0] %}
+      {% set iss = st.issues|sort(attribute='status.severity', reverse=true) %}
+      <a class="stage {{ s }}{{ ' first' if f.first_problem and f.first_problem.stage == name }}" href="{{ url_for('pipeline_detail', pid=st.pipeline.id) }}">
+        <span class="sname">{{ name|capitalize }}</span>
+        <span class="tag {{ s }}">{{ st.status }}</span>
+        <span class="srows">{{ '{:,}'.format(st.latest.row_count) ~ ' rows' if st.latest and st.latest.row_count is not none else 'No data yet' }}</span>
+        {% if big %}
+          {% for i in iss[:4] %}<span class="sissue {{ i.status.value }}">{{ CHECKS[i.check].label if i.check in CHECKS else 'Data source' }}: {{ i.message|truncate(90) }}</span>{% endfor %}
+          {% if st.latest and not st.issues %}<span class="sissue calm">All checks passed.</span>{% endif %}
+        {% elif iss %}
+          <span class="sissue {{ iss[0].status.value }}">{{ CHECKS[iss[0].check].label if iss[0].check in CHECKS else 'Data source' }}{% if iss|length > 1 %} +{{ iss|length - 1 }}{% endif %}</span>
+        {% endif %}
+      </a>
+    {% else %}
+      <a class="stage empty-stage" href="{{ url_for('register_pipeline', flow=f.name, stage=name) }}">
+        <span class="sname">{{ name|capitalize }}</span>
+        <span class="srows">Not monitored. Add this stage.</span>
+      </a>
+    {% endif %}
+  {% endfor %}
+</div>

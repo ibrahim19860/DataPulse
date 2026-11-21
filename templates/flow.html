@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ f.name }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('dashboard') }}">Pipelines</a>
+{% set s = f.status.split()[0] %}
+<div class="head">
+  <div class="grow">
+    <h1>{{ f.name }} <span class="tag {{ s }}">{{ f.status }}</span></h1>
+    <p class="lede">{{ d.headline }}{{ '' if d.headline.endswith('.') else '.' }}{% if f.last_checked %} Last checked {{ f.last_checked|ago }}.{% endif %}</p>
+  </div>
+  <div class="head-actions">
+    <div class="split">
+      <a class="btn" href="{{ url_for('report_pdf', flow=f.name) }}">Report (PDF)</a>
+      <a class="btn" href="{{ url_for('report_csv', flow=f.name) }}">CSV</a>
+    </div>
+    <form class="inline" method="post" action="{{ url_for('run_flow', name=f.name) }}"><button class="btn primary">Check now</button></form>
+  </div>
+</div>
+
+{% include "_diagnosis.html" %}
+
+<section class="panel">
+  <h2>Stages</h2>
+  <table>
+    <thead><tr><th>Stage</th><th>Status</th><th class="num">Rows</th><th>Problems</th><th></th></tr></thead>
+    <tbody>
+    {% for st in f.stages %}
+    <tr>
+      <td class="nowrap">{{ st.stage|capitalize }}</td>
+      <td><span class="tag {{ st.status.split()[0] }}">{{ st.status }}</span></td>
+      <td class="num">{{ '{:,}'.format(st.latest.row_count) if st.latest and st.latest.row_count is not none else '–' }}</td>
+      <td class="{{ '' if st.issues else 'muted' }}">{% for i in st.issues %}{{ CHECKS[i.check].label if i.check in CHECKS else 'Data source' }}{{ ', ' if not loop.last }}{% else %}None{% endfor %}</td>
+      <td class="row-actions"><a href="{{ url_for('pipeline_detail', pid=st.pipeline.id) }}">Details</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for h in f.handoffs if h %}
+  <p class="note-line">{{ h.from|capitalize }} → {{ h.to|capitalize }}: {{ '{:,}'.format(h.from_rows) }} → {{ '{:,}'.format(h.to_rows) }} rows ({{ '%+.1f'|format(h.change_pct) }}%).
+    {% if h.status.value != 'Healthy' %}<span class="tag {{ h.status.value }}">{{ h.status.value }}</span> {{ h.message }}{% endif %}</p>
+  {% endfor %}
+</section>
+
+{% include "_charts.html" %}
+{% endblock %}

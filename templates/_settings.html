@@ -1,0 +1,27 @@
+{# Shared health-check + threshold fields for register and configure forms.
+   `enabled` = list of enabled check names, `th` = threshold dict. #}
+<div class="form-section">
+<h2>Checks to run</h2>
+<div class="field">
+  <div class="checks">
+    {% for name, cls in CHECKS.items() %}
+    <label><input type="checkbox" name="checks" value="{{ name }}" {% if name in enabled %}checked{% endif %}> {{ cls.label }}</label>
+    {% endfor %}
+  </div>
+</div>
+</div>
+<div class="form-section">
+<h2>Limits</h2>
+<p class="hint" style="margin:-8px 0 16px">A check turns Warning past its limit and Critical past twice the limit.</p>
+<div class="grid2">
+  {% for key, (label, hint) in THRESHOLD_HELP.items() %}
+  <div class="field">
+    <label for="{{ key }}">{{ label }}</label>
+    {% set v = th.get(key) %}
+    {% if v is iterable and v is not string %}{% set v = v|join(', ') %}{% endif %}
+    <input id="{{ key }}" name="{{ key }}" type="{{ 'text' if key in ('duplicate_key_columns', 'timestamp_column') else 'number' }}" step="any" min="0" value="{{ v }}">
+    <div class="hint">{{ hint }}</div>
+  </div>
+  {% endfor %}
+</div>
+</div>

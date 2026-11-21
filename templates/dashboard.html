@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+{% set total = items|length %}
+{% set bad = counts['Critical'] + counts['Warning'] %}
+
+<div class="head">
+  <div class="grow">
+    <h1>Pipelines</h1>
+    <p class="lede">
+      {% if not total %}No pipelines yet.
+      {% elif bad %}{{ bad }} of {{ total }} need{{ 's' if bad == 1 }} attention.
+      {% elif counts['Not checked'] == total %}Waiting for the first check.
+      {% else %}All {{ total }} healthy.{% endif %}
+      {% if last %}Last checked {{ last|ago }}.{% endif %}
+    </p>
+  </div>
+  <div class="head-actions">
+    {% include "_mode.html" %}
+    {% if total %}
+    <div class="split">
+      <a class="btn" href="{{ url_for('report_pdf') }}">Report (PDF)</a>
+      <a class="btn" href="{{ url_for('report_csv') }}">CSV</a>
+    </div>
+    <form class="inline" method="post" action="{{ url_for('run_all') }}"><button class="btn primary">Check all</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if total %}
+<div class="panel flush">
+  <table class="list-table">
+    <thead>
+      <tr><th>Pipeline</th><th>Status</th><th>Problem</th><th>Stages</th><th>Last checked</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for it in items %}
+    {% set st = it.status.split()[0] %}
+    <tr>
+      <td class="name-cell"><a href="{{ it.href }}">{{ it.display }}</a></td>
+      <td><span class="tag {{ st }}">{{ it.status }}</span></td>
+      <td class="problem-cell">{% if it.diag.findings %}{{ it.diag.headline }}{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td>
+        {% if it.kind == 'flow' %}
+        <span class="stages">{% for s in it.stages %}<span class="stg {{ s.status.split()[0] }}" title="{{ s.stage|capitalize }}: {{ s.status }}">{{ s.stage|capitalize }}</span>{% endfor %}</span>
+        {% else %}<span class="muted">–</span>{% endif %}
+      </td>
+      <td class="muted nowrap">{{ it.last_checked|ago if it.last_checked else 'Never' }}</td>
+      <td class="row-actions">
+        <form class="inline" method="post" action="{{ url_for('run_flow', name=it.name) if it.kind == 'flow' else url_for('run_check', pid=it.pipeline.id) }}">
+          <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+          <button class="btn sm">Check</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif live.mode == 'upload' %}
+<div class="panel empty">
+  <h2>Upload your first CSV</h2>
+  <p>Manual upload mode is on. Upload the data from before and after transformation to check it.</p>
+  <a class="btn primary" href="{{ url_for('upload') }}">Upload CSV</a>
+</div>
+{% else %}
+<div class="panel empty">
+  <h2>Waiting for ETL files</h2>
+  <p>Put CSVs in <code>{{ live.watch_dir }}/raw</code> and <code>{{ live.watch_dir }}/transformed</code>, or start the demo ETL in a second terminal with <code>python simulate_etl.py</code>.</p>
+  <p class="muted small">You can also <a href="{{ url_for('upload') }}">upload a CSV</a>.</p>
+</div>
+{% endif %}
+{% endblock %}

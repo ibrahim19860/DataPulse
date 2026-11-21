@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('dashboard') }}">Pipelines</a>{% if p.flow %} <span class="crumb muted">›</span> <a class="crumb" href="{{ url_for('flow_detail', name=p.flow) }}">{{ p.flow }}</a>{% endif %}
+{% set st = latest.status.value if latest else 'Not' %}
+<div class="head">
+  <div class="grow">
+    <h1>{{ p.stage|capitalize if p.stage else p.name }} <span class="tag {{ st }}">{{ latest.status.value if latest else 'Not checked' }}</span></h1>
+    <p class="lede">{% if p.stage %}{{ p.flow }} pipeline · {% endif %}<span class="mono">{{ p.source_path }}{% if p.table_name %} › {{ p.table_name }}{% endif %}</span>{% if latest %} · checked {{ latest.checked_at|ago }}{% endif %}</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn" href="{{ url_for('configure_pipeline', pid=p.id) }}">Settings</a>
+    <form class="inline" method="post" action="{{ url_for('run_check', pid=p.id) }}"><button class="btn primary">Check now</button></form>
+  </div>
+</div>
+
+{% include "_diagnosis.html" %}
+
+<div class="panel">
+  <h2>Latest check</h2>
+  {% if latest %}{% set r = latest %}{% include "_outcomes.html" %}
+  {% else %}<p class="muted">This pipeline hasn't been checked yet. Run a check to see its health.</p>{% endif %}
+</div>
+
+{% if not p.flow %}{% include "_charts.html" %}{% endif %}
+
+<div class="panel">
+  <h2>History</h2>
+  {% if history %}
+  <table>
+    <thead><tr><th>Checked</th><th>Result</th><th>Rows</th><th>Problems</th><th></th></tr></thead>
+    <tbody>
+    {% for h in history[:20] %}
+    <tr><td>{{ h.checked_at|when }}</td><td><span class="tag {{ h.status.value }}">{{ h.status.value }}</span></td>
+        <td class="num">{{ '{:,}'.format(h.row_count) if h.row_count is not none else '–' }}</td>
+        <td class="muted">{% for i in h.issues %}{{ CHECKS[i.check].label if i.check in CHECKS else 'Data source' }}{{ ', ' if not loop.last }}{% else %}None{% endfor %}</td>
+        <td><a href="{{ url_for('result_detail', rid=h.id) }}">Open</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Past checks will appear here.</p>{% endif %}
+</div>
+
+<div class="panel">
+  <h2>Runs reported</h2>
+  <p class="muted small" style="margin-top:-6px">Pipelines report each run to <code>POST /api/pipelines/{{ p.id }}/executions</code>. You can also log one here.</p>
+  <form method="post" action="{{ url_for('record_execution', pid=p.id) }}" class="inline-form">
+    <select name="status" aria-label="Run result"><option value="success">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option></select>
+    <input type="text" name="message" placeholder="Note, e.g. the error message" aria-label="Note">
+    <button class="btn">Log run</button>
+  </form>
+  {% if executions %}
+  <table><thead><tr><th>Reported</th><th>Result</th><th>Note</th></tr></thead><tbody>
+  {% for e in executions %}<tr><td>{{ e.reported_at|when }}</td>
+    <td><span class="tag {{ {'success':'Healthy','failed':'Critical','running':'Warning'}[e.status] }}">{{ {'success':'Succeeded','failed':'Failed','running':'Running'}[e.status] }}</span></td>
+    <td class="muted">{{ e.message or '–' }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted small">No runs reported yet.</p>{% endif %}
+</div>
+{% endblock %}

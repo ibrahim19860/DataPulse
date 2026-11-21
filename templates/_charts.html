@@ -1,0 +1,68 @@
+{# Trend charts. Needs `charts` from monitor.charts.stage_series. #}
+{% set sers = charts.series %}
+{% set n_checks = sers.values()|map('length')|max if sers else 0 %}
+<section class="trends">
+  <div class="panel-head" style="margin:28px 0 12px">
+    <h2>Trends</h2>
+    <span class="muted small">Last {{ n_checks }} check{{ 's' if n_checks != 1 }}</span>
+  </div>
+
+  <div class="panel chart-panel">
+    <h3>Health over time</h3>
+    <div class="lanes">
+      {% for stage, pts in sers.items() %}
+      <div class="lane">
+        <span class="lane-name">{{ stage|capitalize if stage else 'Output' }}</span>
+        <div class="lane-cells">
+          {% for p in pts %}<a class="cell {{ p.status }}" href="{{ url_for('result_detail', rid=p.id) }}"
+             title="{{ p.t|when }} · {{ p.status }}{% if p.issues %} · {{ p.issues|map('replace', '_', ' ')|join(', ') }}{% endif %}"
+             aria-label="{{ p.status }} at {{ p.t|when }}"></a>{% else %}<span class="muted small">No checks yet</span>{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="lane-legend">
+      <span><i class="dot Healthy"></i>Healthy</span><span><i class="dot Warning"></i>Warning</span><span><i class="dot Critical"></i>Critical</span>
+    </div>
+  </div>
+
+  <div class="panel chart-panel">
+    <h3>Rows at each stage</h3>
+    <div class="chart-box tall"><canvas id="c-rows" aria-label="Row counts per stage over time" role="img"></canvas></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel chart-panel">
+      <h3>Missing values</h3>
+      <div class="chart-box"><canvas id="c-missing" aria-label="Missing values trend" role="img"></canvas></div>
+    </div>
+    <div class="panel chart-panel">
+      <h3>Duplicate rows</h3>
+      <div class="chart-box"><canvas id="c-dupes" aria-label="Duplicate rows trend" role="img"></canvas></div>
+    </div>
+    <div class="panel chart-panel">
+      <h3>Results by stage</h3>
+      <div class="chart-box"><canvas id="c-dist" aria-label="Distribution of check results" role="img"></canvas></div>
+    </div>
+    <div class="panel chart-panel">
+      <h3>Stage run time</h3>
+      <div class="chart-box"><canvas id="c-duration" aria-label="Stage run durations" role="img"></canvas></div>
+    </div>
+  </div>
+
+  <details class="data-table">
+    <summary>Show the chart data as a table</summary>
+    <table>
+      <thead><tr><th>Checked</th><th>Stage</th><th>Result</th><th class="num">Rows</th><th class="num">Worst empty %</th><th class="num">Duplicate %</th></tr></thead>
+      <tbody>
+      {% for stage, pts in sers.items() %}{% for p in pts|reverse %}{% if loop.index <= 15 %}
+      <tr><td>{{ p.t|when }}</td><td>{{ stage|capitalize if stage else 'Output' }}</td><td><span class="tag {{ p.status }}">{{ p.status }}</span></td>
+          <td class="num">{{ '{:,}'.format(p.rows) if p.rows is not none else '–' }}</td>
+          <td class="num">{{ p.missing_pct if p.missing_pct is not none else '–' }}{% if p.missing_col %} <span class="muted">({{ p.missing_col }})</span>{% endif %}</td>
+          <td class="num">{{ p.dup_pct if p.dup_pct is not none else '–' }}</td></tr>
+      {% endif %}{% endfor %}{% endfor %}
+      </tbody>
+    </table>
+  </details>
+</section>
+<script type="application/json" id="chart-data">{{ charts|tojson }}</script>

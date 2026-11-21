@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} – Pipeline Health Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
+</head>
+<body>
+{% set ep = request.endpoint %}
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <rect x="1" y="1" width="24" height="24" rx="6" fill="#1f4fd8"/>
+        <path d="M5 14h4l2-5 3 9 2-6 1.5 2H21" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Pipeline Health<br>Monitor
+    </a>
+    <nav class="nav">
+      <a href="{{ url_for('dashboard') }}" class="{{ 'on' if ep in ('dashboard', 'pipeline_detail', 'result_detail', 'configure_pipeline', 'flow_detail') }}">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" fill="currentColor" opacity=".85"/></svg>
+        Pipelines</a>
+      <a href="{{ url_for('upload') }}" class="{{ 'on' if ep == 'upload' }}">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Upload CSV</a>
+      <a href="{{ url_for('register_pipeline') }}" class="{{ 'on' if ep == 'register_pipeline' }}">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Add pipeline</a>
+      <a href="{{ url_for('notifications') }}" class="{{ 'on' if ep == 'notifications' }}">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        Notifications<span class="pill" id="unread-pill" {% if not unread_count %}hidden{% endif %}>{{ unread_count }}</span></a>
+      <a href="{{ url_for('settings_page') }}" class="{{ 'on' if ep == 'settings_page' }}">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Automation</a>
+    </nav>
+    <a class="live {{ 'on' if live.running else ('off' if live.started else 'idle') }}" id="live" href="{{ url_for('settings_page') }}">
+      <span class="pulse"></span>
+      <span class="live-text">
+        <b id="live-state">{{ 'Live' if live.running else ('Manual upload' if live.started else 'Not running') }}</b>
+        <span id="live-detail">{% if live.running %}Scans {{ live.watch_dir }}/ every {{ live.interval_seconds }} s{% elif live.started %}Automatic scanning is off{% else %}Start with python app.py{% endif %}</span>
+        <span id="live-last" data-iso="{{ live.last_scan or '' }}">{{ 'Last scan ' ~ (live.last_scan|ago) if live.last_scan else '' }}</span>
+      </span>
+    </a>
+  </aside>
+  <main {% block live %}data-live{% endblock %}>
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ cat }}" role="status">{{ msg }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script>
+/* Live updates: poll /api/live; when anything new was stored, redraw this page's main area. */
+(function () {
+  var main = document.querySelector("main");
+  var marker = null, busy = false;
+  function ago(iso) {
+    if (!iso) return "";
+    var s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (s < 5) return "Last scan just now";
+    if (s < 60) return "Last scan " + Math.round(s) + " s ago";
+    if (s < 3600) return "Last scan " + Math.round(s / 60) + " min ago";
+    return "Last scan " + Math.round(s / 3600) + " h ago";
+  }
+  function redraw() {
+    if (!main.hasAttribute("data-live") || busy) return;
+    var a = document.activeElement;
+    if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;   // never interrupt typing
+    busy = true;
+    fetch(location.href, {headers: {"X-Live": "1"}}).then(function (r) { return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var fresh = doc.querySelector("main");
+      if (fresh) {
+        var y = window.scrollY;
+        var open = Array.prototype.map.call(main.querySelectorAll("details[open] > summary"), function (s) { return s.textContent; });
+        fresh.querySelectorAll(".flash").forEach(function (el) { el.remove(); });
+        main.innerHTML = fresh.innerHTML;
+        main.querySelectorAll("details > summary").forEach(function (s) { if (open.indexOf(s.textContent) >= 0) s.parentNode.open = true; });
+        window.scrollTo(0, y);
+        main.classList.remove("updated"); void main.offsetWidth; main.classList.add("updated");
+        if (window.renderCharts) window.renderCharts();
+      }
+    }).finally(function () { busy = false; });
+  }
+  function tick() {
+    fetch("/api/live").then(function (r) { return r.json(); }).then(function (d) {
+      var live = document.getElementById("live");
+      live.className = "live " + (d.running ? "on" : (d.started ? "off" : "idle"));
+      document.getElementById("live-state").textContent = d.running ? "Live" : (d.started ? "Manual upload" : "Not running");
+      document.getElementById("live-detail").textContent = d.running
+        ? "Scans " + d.watch_dir + "/ every " + d.interval_seconds + " s"
+        : (d.started ? "Automatic scanning is off" : "Start with python app.py");
+      var last = document.getElementById("live-last");
+      last.dataset.iso = d.last_scan || "";
+      if (d.error) last.textContent = "Last scan failed";
+      var pill = document.getElementById("unread-pill");
+      pill.textContent = d.unread; pill.hidden = !d.unread;
+      if (marker !== null && d.marker !== marker) redraw();
+      marker = d.marker;
+    }).catch(function () {
+      document.getElementById("live").className = "live idle";
+      document.getElementById("live-state").textContent = "Disconnected";
+    });
+  }
+  setInterval(function () {
+    var last = document.getElementById("live-last");
+    if (last.dataset.iso && last.textContent !== "Last scan failed") last.textContent = ago(last.dataset.iso);
+  }, 1000);
+  tick(); setInterval(tick, 3000);
+})();
+</script>
+</body>
+</html>

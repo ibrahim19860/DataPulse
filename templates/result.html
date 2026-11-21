@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Check #{{ r.id }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('pipeline_detail', pid=p.id) }}">{{ p.name }}</a>
+<div class="head">
+  <div class="grow">
+    <h1>Check on {{ r.checked_at|when }} <span class="tag {{ r.status.value }}">{{ r.status.value }}</span></h1>
+    <p class="lede">{{ '{:,}'.format(r.row_count) if r.row_count is not none else 'No' }} rows read in {{ r.duration_ms }} ms. {{ r.issues|length }} problem{{ 's' if r.issues|length != 1 }} found.</p>
+  </div>
+</div>
+<div class="panel">{% include "_outcomes.html" %}</div>
+{% endblock %}

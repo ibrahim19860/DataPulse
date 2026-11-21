@@ -1,0 +1,24 @@
+{# "What went wrong" panel. Needs `d` from monitor.diagnosis. #}
+{% if d and d.findings %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>What went wrong</h2>
+    {% if d.broken_since %}<span class="muted small">Since {{ d.broken_since|ago }}</span>{% endif %}
+  </div>
+  {% for x in d.findings %}
+  <article class="finding">
+    <div class="f-title">
+      <b>{{ x.title }}</b>
+      <span class="tag {{ x.severity }}">{{ x.severity }}</span>
+      {% if x.stage %}<span class="muted small">{{ x.stage|capitalize }}</span>{% endif %}
+    </div>
+    <dl class="f-body">
+      <dt>What happened</dt><dd>{{ x.what }}</dd>
+      {% if x.cause %}<dt>Likely cause</dt><dd>{{ x.cause }}</dd>{% endif %}
+      {% if x.fix %}<dt>What to do</dt><dd>{{ x.fix }}</dd>{% endif %}
+      {% if x.evidence %}<dt>Evidence</dt><dd class="muted">{{ x.evidence|join(' · ') }}</dd>{% endif %}
+    </dl>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}

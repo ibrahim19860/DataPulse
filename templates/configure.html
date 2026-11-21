@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block live %}{% endblock %}
+{% block title %}Configure {{ p.name }}{% endblock %}
+{% block content %}
+{% if p.flow %}<a class="crumb" href="{{ url_for('flow_detail', name=p.flow) }}">{{ p.flow }}</a> <span class="crumb muted">›</span> {% endif %}<a class="crumb" href="{{ url_for('pipeline_detail', pid=p.id) }}">{{ p.name }}</a>
+<div class="head"><div class="grow">
+<h1>Settings</h1>
+<p class="lede">Choose which checks run for {{ p.name }} and when they should raise a warning.</p>
+</div></div>
+<form method="post" class="panel">
+  <div class="grid2">
+    <div class="field"><label for="source_path">Source path ({{ p.source_type|upper }})</label>
+      <input id="source_path" name="source_path" type="text" value="{{ p.source_path }}"></div>
+    {% if p.source_type == 'sqlite' %}
+    <div class="field"><label for="table_name">Table name</label>
+      <input id="table_name" name="table_name" type="text" value="{{ p.table_name }}"></div>
+    {% endif %}
+  </div>
+  <div class="field"><label for="description">Description</label>
+    <textarea id="description" name="description" rows="2">{{ p.description }}</textarea></div>
+  <div class="form-section">
+    <h2>ETL stage <span class="aside" style="font-weight:400;color:var(--steel);font-size:13.5px">optional</span></h2>
+    <p class="hint" style="margin:-8px 0 16px">If this file or table is one step of a bigger pipeline, name the pipeline and pick the step. Stages of the same pipeline are shown together as Extract → Transform → Load.</p>
+    <div class="grid2">
+      <div class="field"><label for="flow">Pipeline it belongs to</label>
+        <input id="flow" name="flow" type="text" list="flow-names" placeholder="e.g. Orders" value="{{ p.flow }}">
+        <datalist id="flow-names">{% for n in FLOW_NAMES %}<option value="{{ n }}">{% endfor %}</datalist></div>
+      <div class="field"><label for="stage">Stage</label>
+        <select id="stage" name="stage">
+          <option value="">Not part of a staged pipeline</option>
+          {% for s in ['extract', 'transform', 'load'] %}<option value="{{ s }}" {% if p.stage == s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+        </select></div>
+    </div>
+  </div>
+  {% include "_settings.html" %}
+  <div class="actions"><button class="btn primary">Save settings</button>
+  <a class="btn" href="{{ url_for('pipeline_detail', pid=p.id) }}">Cancel</a></div>
+</form>
+
+<div class="panel">
+  <h2>Expected schema</h2>
+  {% if p.expected_schema %}
+  <p class="small muted" style="margin-top:-6px">The schema check compares each run to these columns and types.</p>
+  <table><thead><tr><th>Column</th><th>Type</th></tr></thead><tbody>
+  {% for c, t in p.expected_schema.items() %}<tr><td class="mono">{{ c }}</td><td>{{ t }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">No baseline yet. It will be captured on the next successful check.</p>{% endif %}
+  <form method="post" action="{{ url_for('reset_schema', pid=p.id) }}" style="margin-top:12px">
+    <button class="btn">Use the current output as the expected schema</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>Delete pipeline</h2>
+  <p class="small muted" style="margin-top:-6px">Removes the pipeline and all of its check history and notifications.</p>
+  <form method="post" action="{{ url_for('delete_pipeline', pid=p.id) }}" onsubmit="return confirm('Delete {{ p.name }} and all its history?')">
+    <button class="btn danger">Delete pipeline</button>
+  </form>
+</div>
+{% endblock %}

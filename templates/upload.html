@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Upload CSV{% endblock %}
+{% block live %}{% endblock %}
+{% block content %}
+<div class="head">
+  <div class="grow">
+    <h1>Upload CSV</h1>
+    <p class="lede">Upload the data from before and after transformation. It's checked straight away and shows up on the dashboard as a pipeline.</p>
+  </div>
+  {% include "_mode.html" %}
+</div>
+
+{% if live.mode == 'automatic' %}
+<p class="note" style="margin-bottom:20px">You're in <b>Automatic</b> mode, so the folder is also scanned every {{ live.interval_seconds }} s. Uploads still work. Switch to <b>Manual upload</b> to stop automatic scanning.</p>
+{% endif %}
+
+<form class="panel" method="post" enctype="multipart/form-data">
+  <div class="field" style="max-width:420px">
+    <label for="name">Pipeline name</label>
+    <input id="name" name="name" type="text" value="{{ form.get('name', '') }}" placeholder="Leave blank to use the file name">
+    <div class="hint">Upload again with the same name to check a new batch. Row counts are compared with earlier uploads.</div>
+  </div>
+  <div class="drops">
+    <label class="drop" for="raw">
+      <span class="dtitle">Before transformation</span>
+      <span class="hint">Raw data, checked as the Extract stage</span>
+      <input id="raw" name="raw" type="file" accept=".csv,text/csv">
+    </label>
+    <div class="link" aria-hidden="true"><svg width="22" height="12" viewBox="0 0 22 12"><path d="M1 6h18M14 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <label class="drop" for="transformed">
+      <span class="dtitle">After transformation</span>
+      <span class="hint">Cleaned data, checked as the Transform stage</span>
+      <input id="transformed" name="transformed" type="file" accept=".csv,text/csv">
+    </label>
+  </div>
+  <p class="hint" style="margin:12px 0 20px">Upload one file or both. With both, the monitor also compares the rows between them. Maximum 50 MB per upload.</p>
+  <div class="actions"><button class="btn primary">Upload and check</button></div>
+</form>
+<script>
+document.querySelectorAll(".drop input[type=file]").forEach(function (inp) {
+  inp.addEventListener("change", function () {
+    inp.closest(".drop").classList.toggle("picked", inp.files.length > 0);
+  });
+});
+</script>
+{% endblock %}

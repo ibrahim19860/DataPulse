@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Automation{% endblock %}
+{% block live %}{% endblock %}
+{% block content %}
+<div class="head">
+  <div class="grow">
+    <h1>Automation</h1>
+    <p class="lede">The monitor checks the ETL folder on a schedule and emails you when something goes wrong.</p>
+    <div class="status-line {{ 'Healthy' if live.running else ('Warning' if live.started else 'Not') }}">
+      <i class="dot {{ 'Healthy' if live.running else ('Warning' if live.started else 'Not') }}"></i>
+      {% if live.running %}Automatic: scanning every {{ live.interval_seconds }} s{% elif live.started %}Manual upload: automatic scanning is off{% else %}Scheduler not running. Start the app with python app.py{% endif %}
+    </div>
+  </div>
+  <form class="inline" method="post" action="{{ url_for('scan_now') }}">
+    <input type="hidden" name="next" value="{{ url_for('settings_page') }}">
+    <button class="btn">Scan now</button>
+  </form>
+  {% include "_mode.html" %}
+</div>
+
+<div class="panel">
+  <h2>ETL folder</h2>
+  <dl class="kv">
+    <dt>Last scan</dt><dd>{{ (live.last_scan|ago) ~ '. ' ~ live.summary if live.last_scan else 'Not scanned yet.' }}</dd>
+    {% if live.error %}<dt>Problem</dt><dd style="color:var(--crit)">{{ live.error }}</dd>{% endif %}
+    <dt>Folder on disk</dt><dd class="files">{{ root }}</dd>
+    {% for sub, files in found.items() %}
+    <dt>{{ sub }}/</dt>
+    <dd class="files">{% if files is none %}<span style="color:var(--warn)">Folder not found. Create it, or run python simulate_etl.py.</span>{% elif files %}{{ files|join(', ') }}{% else %}<span class="muted">No CSV files yet.</span>{% endif %}</dd>
+    {% endfor %}
+  </dl>
+  <p class="note">Put the before-transformation CSV in <code>raw/</code> and the after-transformation CSV with the <b>same file name</b> in <code>transformed/</code>. Each pair shows up on the dashboard as a pipeline with an Extract and a Transform stage.</p>
+  <form method="post" class="form-section">
+    <input type="hidden" name="section" value="watch">
+    <div class="grid2">
+      <div class="field"><label for="watch_dir">Watch folder</label>
+        <input id="watch_dir" name="watch_dir" type="text" value="{{ s.watch_dir }}">
+        <div class="hint">Relative to the project folder, or a full path.</div></div>
+      <div class="field"><label for="interval_seconds">Scan every (seconds)</label>
+        <input id="interval_seconds" name="interval_seconds" type="number" min="5" max="3600" value="{{ s.interval_seconds }}">
+        <div class="hint">Takes effect right away. Between 5 and 3600.</div></div>
+      <div class="field"><label for="stale_minutes">Stale after (minutes)</label>
+        <input id="stale_minutes" name="stale_minutes" type="number" min="1" value="{{ s.stale_minutes }}">
+        <div class="hint">A file not updated for this long turns Warning; twice as long, Critical.</div></div>
+      <div class="field"><label for="recheck_seconds">Re-check unchanged files every (seconds)</label>
+        <input id="recheck_seconds" name="recheck_seconds" type="number" min="30" value="{{ s.recheck_seconds }}">
+        <div class="hint">Files that changed are always checked on the next scan.</div></div>
+    </div>
+    <button class="btn primary">Save folder settings</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>Email alerts</h2>
+  <p class="{{ 'muted' if email_ready else '' }}" style="margin-top:-4px">{{ email_status }}</p>
+  <form method="post">
+    <input type="hidden" name="section" value="email">
+    <label class="toggle"><input type="checkbox" name="email_enabled" {% if s.email_enabled %}checked{% endif %}> Send an email when a pipeline turns Warning or Critical</label>
+    <div class="grid2">
+      <div class="field"><label for="email_recipients">Send to</label>
+        <input id="email_recipients" name="email_recipients" type="text" value="{{ s.email_recipients }}" placeholder="you@example.com, teammate@example.com">
+        <div class="hint">Comma-separated.</div></div>
+      <div class="field"><label for="email_max_per_hour">At most this many emails per hour</label>
+        <input id="email_max_per_hour" name="email_max_per_hour" type="number" min="1" max="200" value="{{ s.email_max_per_hour }}">
+        <div class="hint">Mailtrap's free plan allows 150 a day (the demo sender far fewer). Extra alerts still appear under Notifications.</div></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary">Save email settings</button>
+    </div>
+  </form>
+  <form method="post" action="{{ url_for('test_email') }}" style="margin-top:10px">
+    <button class="btn" {% if not email_ready %}disabled title="Set up email first"{% endif %}>Send a test email</button>
+  </form>
+
+  <details style="margin-top:18px" {% if not email_ready %}open{% endif %}>
+    <summary>How to set up Mailtrap (free, about 5 minutes)</summary>
+    <ol class="steps">
+      <li>Sign up at <code>mailtrap.io</code> and open <b>Email API/SMTP</b> (also called Email Sending). The free plan sends up to 150 emails a day.</li>
+      <li>On the getting-started page, create an <b>API token for sending</b> and copy it. It appears in the code sample after <code>Bearer</code>.</li>
+      <li>In the project folder, copy <code>.env.example</code> to <code>.env</code> and fill in:
+        <pre>MAILTRAP_API_TOKEN=paste-your-token-here
+EMAIL_FROM=hello@demomailtrap.co</pre></li>
+      <li>Restart the app, tick the box above, add recipients, and send a test email.</li>
+    </ol>
+    <p class="hint"><b>Demo sender limits:</b> with <code>hello@demomailtrap.co</code>, Mailtrap only delivers to the email address you signed up with, and only a small number of emails in total. To email teammates, add and verify a domain you own under <b>Sending Domains</b>, then set <code>EMAIL_FROM</code> to an address on that domain. The token stays in the <code>.env</code> file on your computer; it's never saved in the database or shown here. Don't commit <code>.env</code> to GitHub.</p>
+  </details>
+</div>
+{% endblock %}

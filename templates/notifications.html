@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="head">
+  <div class="grow">
+    <h1>Notifications</h1>
+    <p class="lede">Sent when a pipeline turns Warning or Critical, or its problems change.</p>
+  </div>
+  {% if unread_count %}<form class="inline" method="post" action="{{ url_for('read_all') }}"><button class="btn">Mark all as read</button></form>{% endif %}
+</div>
+<div class="panel" style="padding:8px 14px">
+{% if items %}
+<table>
+  <thead><tr><th>When</th><th>Pipeline</th><th>Result</th><th>What happened</th><th>Email</th></tr></thead>
+  <tbody>
+  {% for n in items %}
+  <tr class="{{ '' if n.is_read else 'unread' }}">
+    <td style="white-space:nowrap">{{ n.created_at|ago }}</td>
+    <td style="white-space:nowrap"><b>{{ n.pipeline_name }}</b></td>
+    <td><span class="tag {{ n.status }}">{{ n.status }}</span></td>
+    <td><a href="{{ url_for('open_notification', nid=n.id) }}">{{ n.message.split('. ', 1)[1] if '. ' in n.message else n.message|truncate(170) }}</a></td>
+    <td class="email-cell">
+      {% set es = n.email_status %}
+      <span class="email-st {{ 'ok' if es == 'sent' else ('bad' if es.startswith('failed') else '') }}" title="{{ es }}">{{ {'sent': 'Sent', 'off': 'Off', 'sending': 'Sending…', '': '–', 'not set up': 'Not set up'}.get(es, es|capitalize)|truncate(60) }}</span>
+      {% if es.startswith('failed') or es in ('not set up', 'skipped: hourly limit') %}
+      <form method="post" action="{{ url_for('resend_notification', nid=n.id) }}"><button class="btn sm">Resend</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<div class="empty"><p>No notifications. You'll see one here when a pipeline has a problem.</p></div>{% endif %}
+</div>
+{% endblock %}

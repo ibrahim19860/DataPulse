@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block live %}{% endblock %}
+{% block title %}Add pipeline{% endblock %}
+{% block content %}
+<div class="head"><div class="grow">
+<h1>Add a pipeline</h1>
+<p class="lede">Point the monitor at the file or table a pipeline produces. Its current columns and types are saved as the expected schema.</p>
+</div></div>
+<form method="post" class="panel">
+  <div class="grid2">
+    <div class="field"><label for="name">Name</label>
+      <input id="name" name="name" type="text" value="{{ form.get('name', '') }}" placeholder="Leave blank for a stage to name it automatically">
+      </div>
+    <div class="field"><label for="source_type">Source type</label>
+      <select id="source_type" name="source_type" onchange="document.getElementById('tbl').style.display=this.value==='sqlite'?'block':'none'">
+        <option value="csv" {% if form.get('source_type') != 'sqlite' %}selected{% endif %}>CSV file</option>
+        <option value="sqlite" {% if form.get('source_type') == 'sqlite' %}selected{% endif %}>SQLite database table</option>
+      </select></div>
+  </div>
+  <div class="field"><label for="source_path">Source path</label>
+    <input id="source_path" name="source_path" type="text" required placeholder="sample_data/orders.csv" value="{{ form.get('source_path', '') }}">
+    <div class="hint">Absolute path, or relative to the project folder.</div></div>
+  <div class="field" id="tbl" style="display:{{ 'block' if form.get('source_type') == 'sqlite' else 'none' }}">
+    <label for="table_name">Table name</label>
+    <input id="table_name" name="table_name" type="text" value="{{ form.get('table_name', '') }}"></div>
+  <div class="field"><label for="description">Description</label>
+    <textarea id="description" name="description" rows="2">{{ form.get('description', '') }}</textarea></div>
+  <div class="form-section">
+    <h2>ETL stage <span class="aside" style="font-weight:400;color:var(--steel);font-size:13.5px">optional</span></h2>
+    <p class="hint" style="margin:-8px 0 16px">If this file or table is one step of a bigger pipeline, name the pipeline and pick the step. Stages of the same pipeline are shown together as Extract → Transform → Load.</p>
+    <div class="grid2">
+      <div class="field"><label for="flow">Pipeline it belongs to</label>
+        <input id="flow" name="flow" type="text" list="flow-names" placeholder="e.g. Orders" value="{{ form.get('flow', '') }}">
+        <datalist id="flow-names">{% for n in FLOW_NAMES %}<option value="{{ n }}">{% endfor %}</datalist></div>
+      <div class="field"><label for="stage">Stage</label>
+        <select id="stage" name="stage">
+          <option value="">Not part of a staged pipeline</option>
+          {% for s in ['extract', 'transform', 'load'] %}<option value="{{ s }}" {% if form.get('stage') == s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+        </select></div>
+    </div>
+  </div>
+  {% include "_settings.html" %}
+  <div class="actions"><button class="btn primary">Add pipeline</button>
+  <a class="btn" href="{{ url_for('dashboard') }}">Cancel</a></div>
+</form>
+{% endblock %}
